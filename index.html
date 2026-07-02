@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PollHub — Website Polling Multi Fungsi</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <h1>🗳️ PollHub <span class="badge">Multi Fungsi</span></h1>
+    <nav class="tabs">
+      <button data-tab="buat" class="active">Buat Poling</button>
+      <button data-tab="daftar">Daftar Poling</button>
+      <button data-tab="statistik">Statistik</button>
+    </nav>
+  </header>
+
+  <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+    <div>
+      <strong>🏁 Butuh urutan presentasi kelompok?</strong>
+      <div style="color:var(--muted); font-size:0.85rem; margin-top:2px;">Voting siapa maju duluan, atau langsung undi acak pakai roda putar.</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="urutan-kelompok.html" class="btn btn-ghost btn-small" style="text-decoration:none">Poling Voting →</a>
+      <a href="roda-undian.html" class="btn btn-primary btn-small" style="text-decoration:none">🎡 Roda Undian →</a>
+    </div>
+  </div>
+
+  <!-- ====== TAB: BUAT POLING ====== -->
+  <section id="tab-buat" class="view active">
+    <div class="card">
+      <h2>Buat Poling Baru</h2>
+
+      <label for="pollQuestion">Pertanyaan / Judul Poling</label>
+      <input type="text" id="pollQuestion" placeholder="Contoh: Metode pembelajaran mana yang paling kamu sukai?">
+
+      <div class="row-inline">
+        <div>
+          <label for="pollType">Tipe Poling</label>
+          <select id="pollType">
+            <option value="single">Pilihan Tunggal (Single Choice)</option>
+            <option value="multi">Pilihan Ganda (Multiple Choice)</option>
+            <option value="rating">Rating Bintang (1–5)</option>
+          </select>
+        </div>
+        <div id="durationWrap">
+          <label for="pollDuration">Durasi Poling</label>
+          <select id="pollDuration">
+            <option value="0">Tanpa Batas Waktu</option>
+            <option value="1">1 Hari</option>
+            <option value="3">3 Hari</option>
+            <option value="7">7 Hari</option>
+            <option value="30">30 Hari</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="optionsWrap">
+        <label>Opsi Jawaban</label>
+        <div class="options-list" id="optionsList"></div>
+        <button type="button" class="add-option-btn" id="addOptionBtn">+ Tambah Opsi</button>
+      </div>
+
+      <div class="actions-row">
+        <button type="button" class="btn btn-ghost" id="resetFormBtn">Bersihkan</button>
+        <button type="button" class="btn btn-primary" id="createPollBtn">🚀 Publikasikan Poling</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== TAB: DAFTAR POLING ====== -->
+  <section id="tab-daftar" class="view">
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="🔍 Cari poling berdasarkan judul...">
+      <select id="filterStatus">
+        <option value="all">Semua Status</option>
+        <option value="open">Sedang Berlangsung</option>
+        <option value="closed">Sudah Ditutup</option>
+      </select>
+    </div>
+    <div class="poll-grid" id="pollGrid"></div>
+  </section>
+
+  <!-- ====== TAB: STATISTIK ====== -->
+  <section id="tab-statistik" class="view">
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="card">
+      <h2>Poling Paling Populer</h2>
+      <div id="popularList"></div>
+    </div>
+    <div class="actions-row" style="justify-content:flex-start">
+      <button type="button" class="btn btn-danger" id="clearAllBtn">🗑️ Hapus Semua Data Poling</button>
+      <button type="button" class="btn btn-ghost" id="exportBtn">⬇️ Export JSON</button>
+    </div>
+  </section>
+
+  <footer class="credit">PollHub · Data tersimpan lokal di browser (localStorage) · Dibuat untuk keperluan pembelajaran</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>

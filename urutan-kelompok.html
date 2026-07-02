@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poling Urutan Presentasi Kelompok</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .rank-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    margin-bottom: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .rank-card .bar {
+    position: absolute;
+    inset: 0;
+    width: 0%;
+    background: linear-gradient(90deg, rgba(124,92,255,0.3), rgba(34,211,238,0.2));
+    transition: width 0.5s ease;
+    z-index: 0;
+  }
+  .rank-card .content { position: relative; z-index: 1; display: flex; align-items: center; gap: 16px; width: 100%; }
+  .rank-num {
+    font-size: 1.3rem;
+    font-weight: 800;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+  }
+  .rank-card.top1 .rank-num { background: linear-gradient(135deg,#ffd76a,#ff9f43); color:#3a2200; border:none; }
+  .rank-card.top2 .rank-num { background: linear-gradient(135deg,#dfe6f0,#a7b3c4); color:#1c2230; border:none; }
+  .rank-card.top3 .rank-num { background: linear-gradient(135deg,#e0a97a,#b0703f); color:#2a1400; border:none; }
+  .rank-name { font-weight: 700; font-size: 1.02rem; flex: 1; }
+  .rank-votes { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+  .rank-vote-btn {
+    flex-shrink: 0;
+  }
+  .group-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .group-input-row input { flex: 1; }
+  .status-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <h1>🏁 Poling Urutan Presentasi</h1>
+    <a href="index.html" class="btn btn-ghost btn-small" style="text-decoration:none">← PollHub</a>
+  </header>
+
+  <!-- SETUP -->
+  <section class="card" id="setupCard">
+    <h2>1. Setup Kelompok</h2>
+    <label for="topicInput">Judul Poling (opsional)</label>
+    <input type="text" id="topicInput" placeholder="Contoh: Urutan Presentasi UAS Sistem Cerdas & Otomasi">
+
+    <label>Daftar Kelompok</label>
+    <div id="groupInputs"></div>
+    <button type="button" class="add-option-btn" id="addGroupBtn">+ Tambah Kelompok</button>
+
+    <div class="actions-row">
+      <button type="button" class="btn btn-ghost" id="resetSetupBtn">Bersihkan</button>
+      <button type="button" class="btn btn-primary" id="startVotingBtn">🚀 Mulai Voting</button>
+    </div>
+  </section>
+
+  <!-- VOTING / RESULT -->
+  <section class="card" id="votingCard" style="display:none">
+    <div class="status-banner">
+      <div>
+        <h2 id="topicTitle" style="margin-bottom:4px"></h2>
+        <span class="pill open" id="statusPill">Voting Berlangsung</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-ghost btn-small" id="lockOrderBtn">🔒 Kunci &amp; Tetapkan Urutan</button>
+        <button type="button" class="btn btn-danger btn-small" id="newPollBtn">↺ Poling Baru</button>
+      </div>
+    </div>
+
+    <p style="color:var(--muted); font-size:0.85rem; margin-top:14px">
+      Klik "Vote" pada kelompok yang menurutmu <strong>layak maju duluan</strong>. Urutan presentasi = ranking suara terbanyak ke tersedikit.
+    </p>
+
+    <div id="rankList" style="margin-top:16px"></div>
+
+    <div class="total-votes" id="totalVotesLabel" style="margin-top:10px"></div>
+  </section>
+
+  <footer class="credit">Poling Urutan Presentasi · Data tersimpan lokal di browser (localStorage)</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = "urutan_kelompok_poll_v1";
+const VOTED_KEY = "urutan_kelompok_voted_v1";
+
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); }
+  catch { return null; }
+}
+function saveState(state) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function loadVoted() {
+  try { return JSON.parse(localStorage.getItem(VOTED_KEY)) || []; }
+  catch { return []; }
+}
+function saveVoted(v) {
+  localStorage.setItem(VOTED_KEY, JSON.stringify(v));
+}
+
+let state = loadState();
+let myVotes = loadVoted(); // array of group ids this browser already voted for
+
+const setupCard = document.getElementById("setupCard");
+const votingCard = document.getElementById("votingCard");
+const groupInputs = document.getElementById("groupInputs");
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function makeGroupRow(value = "") {
+  const row = document.createElement("div");
+  row.className = "group-input-row";
+  row.innerHTML = `
+    <input type="text" class="group-name-input" placeholder="Nama kelompok, contoh: Kelompok 1">
+    <button type="button" class="icon-btn remove-group">✕</button>
+  `;
+  row.querySelector(".group-name-input").value = value;
+  row.querySelector(".remove-group").addEventListener("click", () => {
+    if (groupInputs.children.length > 2) row.remove();
+    else showToast("Minimal harus ada 2 kelompok.");
+  });
+  return row;
+}
+
+function resetGroupInputs() {
+  groupInputs.innerHTML = "";
+  groupInputs.appendChild(makeGroupRow());
+  groupInputs.appendChild(makeGroupRow());
+}
+
+document.getElementById("addGroupBtn").addEventListener("click", () => {
+  if (groupInputs.children.length >= 30) {
+    showToast("Maksimal 30 kelompok.");
+    return;
+  }
+  groupInputs.appendChild(makeGroupRow());
+});
+
+document.getElementById("resetSetupBtn").addEventListener("click", () => {
+  document.getElementById("topicInput").value = "";
+  resetGroupInputs();
+});
+
+document.getElementById("startVotingBtn").addEventListener("click", () => {
+  const topic = document.getElementById("topicInput").value.trim() || "Urutan Presentasi Kelompok";
+  const names = Array.from(groupInputs.querySelectorAll(".group-name-input"))
+    .map(i => i.value.trim())
+    .filter(Boolean);
+
+  if (names.length < 2) {
+    showToast("Minimal isi 2 nama kelompok.");
+    return;
+  }
+
+  state = {
+    topic,
+    groups: names.map((name, i) => ({ id: "g" + i + "_" + Date.now(), name, votes: 0 })),
+    locked: false,
+    createdAt: Date.now()
+  };
+  myVotes = [];
+  saveState(state);
+  saveVoted(myVotes);
+  showToast("Voting dimulai! Silakan pilih kelompok.");
+  render();
+});
+
+document.getElementById("newPollBtn").addEventListener("click", () => {
+  if (!confirm("Buat poling urutan baru? Data voting saat ini akan dihapus.")) return;
+  state = null;
+  myVotes = [];
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(VOTED_KEY);
+  render();
+});
+
+document.getElementById("lockOrderBtn").addEventListener("click", () => {
+  if (!state) return;
+  if (!confirm("Kunci urutan sekarang? Voting akan ditutup dan urutan presentasi final.")) return;
+  state.locked = true;
+  saveState(state);
+  showToast("Urutan presentasi telah dikunci!");
+  render();
+});
+
+function handleVote(groupId) {
+  if (!state || state.locked) return;
+  const already = myVotes.includes(groupId);
+  const group = state.groups.find(g => g.id === groupId);
+  if (!group) return;
+
+  if (already) {
+    group.votes = Math.max(0, group.votes - 1);
+    myVotes = myVotes.filter(id => id !== groupId);
+    showToast(`Vote untuk "${group.name}" dibatalkan.`);
+  } else {
+    group.votes += 1;
+    myVotes.push(groupId);
+    showToast(`Vote untuk "${group.name}" tercatat!`);
+  }
+  saveState(state);
+  saveVoted(myVotes);
+  render();
+}
+
+function render() {
+  state = loadState();
+  myVotes = loadVoted();
+
+  if (!state) {
+    setupCard.style.display = "block";
+    votingCard.style.display = "none";
+    resetGroupInputs();
+    return;
+  }
+
+  setupCard.style.display = "none";
+  votingCard.style.display = "block";
+
+  document.getElementById("topicTitle").textContent = state.topic;
+  const statusPill = document.getElementById("statusPill");
+  if (state.locked) {
+    statusPill.textContent = "Urutan Final (Terkunci)";
+    statusPill.className = "pill closed";
+    document.getElementById("lockOrderBtn").style.display = "none";
+  } else {
+    statusPill.textContent = "Voting Berlangsung";
+    statusPill.className = "pill open";
+    document.getElementById("lockOrderBtn").style.display = "inline-block";
+  }
+
+  const sorted = [...state.groups].sort((a, b) => b.votes - a.votes);
+  const totalVotes = state.groups.reduce((s, g) => s + g.votes, 0);
+  const maxVotes = Math.max(1, ...state.groups.map(g => g.votes));
+
+  const rankList = document.getElementById("rankList");
+  rankList.innerHTML = sorted.map((g, idx) => {
+    const rank = idx + 1;
+    const pct = Math.round((g.votes / maxVotes) * 100);
+    const voted = myVotes.includes(g.id);
+    const topClass = rank === 1 ? "top1" : rank === 2 ? "top2" : rank === 3 ? "top3" : "";
+    const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank;
+    return `
+      <div class="rank-card ${topClass}">
+        <div class="bar" style="width:${pct}%"></div>
+        <div class="content">
+          <div class="rank-num">${medal}</div>
+          <div class="rank-name">${escapeHtml(g.name)} ${voted ? "✅" : ""}</div>
+          <div class="rank-votes">${g.votes} suara</div>
+          ${!state.locked ? `<button class="btn ${voted ? "btn-ghost" : "btn-primary"} btn-small rank-vote-btn" data-id="${g.id}">${voted ? "Batal" : "Vote"}</button>` : ""}
+        </div>
+      </div>`;
+  }).join("");
+
+  document.getElementById("totalVotesLabel").textContent = `Total suara masuk: ${totalVotes}`;
+
+  rankList.querySelectorAll(".rank-vote-btn").forEach(btn => {
+    btn.addEventListener("click", () => handleVote(btn.dataset.id));
+  });
+}
+
+resetGroupInputs();
+render();
+</script>
+</body>
+</html>
